@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090D16">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NORTHSTAR">
+  <meta name="description" content="NORTHSTAR // AIM OS — daily aim confrontation, task execution and evening self-accountability.">
+  <title>NORTHSTAR // AIM OS</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Content par jao</a>
+
+  <div id="app">
+    <header id="topbar" class="topbar">
+      <span class="brand"><span class="brand-star" aria-hidden="true">★</span> NORTHSTAR <span class="brand-sub">// AIM OS</span></span>
+      <button id="status-pill" class="pill-status" type="button" data-state="synced" aria-label="Sync status">Synced</button>
+    </header>
+
+    <div id="storage-warning" class="warning" role="alert" hidden></div>
+
+    <button id="minibar" class="minibar" type="button" aria-label="Aim chain, tap karke aim screen kholo" hidden></button>
+
+    <main id="main" class="main">
+      <section id="view-setup" class="view" aria-label="Setup" hidden></section>
+      <section id="view-hero" class="view" aria-label="Aim confrontation" hidden></section>
+      <section id="view-workspace" class="view" aria-label="Workspace" hidden>
+        <div id="panel" class="panel" tabindex="-1"></div>
+      </section>
+    </main>
+
+    <nav id="tabbar" class="tabbar" aria-label="Main tabs" hidden>
+      <button type="button" class="tab" data-tab="plan"><span class="tab-ico" aria-hidden="true">☀</span><span class="tab-label">Plan</span></button>
+      <button type="button" class="tab" data-tab="audit"><span class="tab-ico" aria-hidden="true">☾</span><span class="tab-label">Audit</span></button>
+      <button type="button" class="tab" data-tab="progress"><span class="tab-ico" aria-hidden="true">▲</span><span class="tab-label">Progress</span></button>
+      <button type="button" class="tab" data-tab="settings"><span class="tab-ico" aria-hidden="true">⚙</span><span class="tab-label">Settings</span></button>
+    </nav>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <noscript><p class="noscript">NORTHSTAR chalane ke liye JavaScript on karo.</p></noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

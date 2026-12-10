@@ -5,7 +5,7 @@
  * formatMinutes, formatClock.
  */
 export const TZ = 'Asia/Karachi';
-const ROLLOVER_HOUR = 3;
+const ROLLOVER = 23 * 60; // minutes after midnight PKT when a new day starts (23:00)
 const EVENING_START = 20 * 60 + 30;
 
 let offsetMs = 0;
@@ -37,9 +37,9 @@ export function getPktParts(date = now()) {
   return out;
 }
 
-/** The day rolls over at 03:00 PKT, so a late-night audit stays on the same day. */
+/** The day rolls over at 23:00 PKT: from 11 PM the Plan tab already belongs to tomorrow. */
 export function getLogicalDate(date = now()) {
-  const p = getPktParts(new Date(date.getTime() - ROLLOVER_HOUR * 3600000));
+  const p = getPktParts(new Date(date.getTime() + (1440 - ROLLOVER) * 60000));
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
@@ -60,10 +60,11 @@ export function isDateStr(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
 }
 
-/** True from 20:30 PKT until the 03:00 rollover. */
+/** True from 20:30 PKT until the 23:00 rollover. */
 export function isEveningTime(date = now()) {
   const { hour, minute } = getPktParts(date);
-  return hour * 60 + minute >= EVENING_START || hour < ROLLOVER_HOUR;
+  const minutes = hour * 60 + minute;
+  return minutes >= EVENING_START && minutes < ROLLOVER;
 }
 
 const labelFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });

@@ -45,6 +45,16 @@ export function createPlanView(container) {
     })
   });
 
+  const clearButton = el('button', {
+    type: 'button', class: 'btn btn-ghost', text: 'Plan Saaf Karo',
+    onclick: throttled(() => {
+      const previous = store.clearPlan();
+      toast('Plan saaf ho gaya. Data history aur server mein mehfooz hai.', {
+        actionLabel: 'Undo', onAction: () => store.restorePlan(previous), duration: 6000
+      });
+    })
+  });
+
   const list = el('ul', { class: 'tasks', 'aria-label': 'Aaj ke kaam' });
 
   // ----- Morning tracker -----
@@ -74,7 +84,7 @@ export function createPlanView(container) {
 
   container.replaceChildren(
     el('section', { class: 'card summary' }, ring, el('div', {}, el('h1', { text: "Today's Battle Plan" }), dateLine, countLine)),
-    addForm, list, carryButton, tracker
+    addForm, list, clearButton, carryButton, tracker
   );
 
   function startEdit(task, textButton) {
@@ -106,10 +116,21 @@ export function createPlanView(container) {
       task.carriedFrom && el('span', { class: 'tag', text: 'Kal se' }));
     text.addEventListener('click', () => startEdit(task, text));
 
+    const carried = store.isCarriedToTomorrow(task.id);
+    const carryBtn = el('button', {
+      type: 'button', class: 'btn btn-ghost btn-small', text: carried ? 'Kal mein ✓' : 'Carry Forward',
+      'aria-label': `Kal ke liye carry forward: ${task.text}`, disabled: carried || done,
+      onclick: throttled(() => {
+        if (store.carryToTomorrow(task.id)) toast('Kaam kal ke plan mein chala gaya.');
+        renderList();
+      })
+    });
+
     return el('li', { class: `task${done ? ' done' : ''}${task.priority ? ' priority' : ''}` },
       el('label', { class: 'check' },
         el('input', { type: 'checkbox', checked: done, 'aria-label': `Mukammal: ${task.text}`, onchange: () => store.toggleTask(task.id) })),
       text,
+      carryBtn,
       el('button', {
         type: 'button', class: 'icon-btn star', text: task.priority ? '★' : '☆',
         'aria-label': 'Top Priority', 'aria-pressed': String(!!task.priority),
@@ -128,7 +149,7 @@ export function createPlanView(container) {
   function renderList() {
     // Never rebuild the list under an active inline edit.
     if (editingId) return;
-    const tasks = store.getTasks(getLogicalDate());
+    const tasks = store.getPlanTasks(getLogicalDate());
     list.replaceChildren(...(tasks.length
       ? tasks.map(taskItem)
       : [el('li', { class: 'empty', text: 'Abhi koi kaam nahi. Sabse pehla Aim-Mover add karo.' })]));
@@ -136,7 +157,7 @@ export function createPlanView(container) {
 
   function update() {
     const today = getLogicalDate();
-    const tasks = store.getTasks(today);
+    const tasks = store.getPlanTasks(today);
     const done = tasks.filter((t) => t.status === 'done').length;
     const ratio = tasks.length ? done / tasks.length : 0;
     arc.setAttribute('stroke-dasharray', `${ratio * CIRCUMFERENCE} ${CIRCUMFERENCE}`);
@@ -145,6 +166,7 @@ export function createPlanView(container) {
     ring.setAttribute('aria-label', `${Math.round(ratio * 100)} percent mukammal`);
     dateLine.textContent = formatDateLabel(today);
     countLine.textContent = `${done} / ${tasks.length} kaam done`;
+    clearButton.hidden = tasks.length === 0;
     carryButton.hidden = store.getCarryable().length === 0;
 
     const log = store.getDayLog(today);

@@ -181,7 +181,7 @@ export function createPlanView(container) {
 
     const log = store.getDayLog(today);
     if (document.activeElement !== wake) wake.value = log.wake;
-    if (document.activeElement !== sleep) sleep.value = store.getDayLog(addDays(today, -1)).sleep || '';
+    if (document.activeElement !== sleep) sleep.value = log.sleep || '';
     const slept = store.getSleepMinutes(today);
     sleepLine.textContent = slept === null ? 'Dono time likho, neend khud hisaab hogi.' : `Neend: ${formatMinutes(slept)}`;
     studyTotal.textContent = formatMinutes(log.studyMinutes);

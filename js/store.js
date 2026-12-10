@@ -345,17 +345,14 @@ export function setWakeTime(wake) {
   if (wake === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(wake)) patchDayLog({ wake });
 }
 
-/** Last night's bedtime belongs to the previous logical day. */
+/** Last night's bedtime is saved on today's row, next to today's wake time. */
 export function setSleepTime(sleep) {
-  if (sleep === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(sleep)) {
-    patchDayLog({ sleep }, addDays(getLogicalDate(), -1));
-  }
+  if (sleep === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(sleep)) patchDayLog({ sleep });
 }
 
 /** Minutes slept before waking on `date`, or null if either time is missing. */
 export function getSleepMinutes(date = getLogicalDate()) {
-  const { wake } = getDayLog(date);
-  const { sleep } = getDayLog(addDays(date, -1));
+  const { wake, sleep } = getDayLog(date);
   if (!wake || !sleep) return null;
   const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
   return (minutes(wake) - minutes(sleep) + 1440) % 1440;

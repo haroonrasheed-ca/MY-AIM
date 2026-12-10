@@ -48,12 +48,20 @@ export function createPlanView(container) {
   const clearButton = el('button', {
     type: 'button', class: 'btn btn-ghost', text: 'Plan Saaf Karo',
     onclick: throttled(() => {
-      const previous = store.clearPlan();
+      store.clearPlan();
       toast('Plan saaf ho gaya. Data history aur server mein mehfooz hai.', {
-        actionLabel: 'Undo', onAction: () => store.restorePlan(previous), duration: 6000
+        actionLabel: 'Undo', onAction: () => store.undoClearPlan(), duration: 6000
       });
     })
   });
+  const undoClearButton = el('button', {
+    type: 'button', class: 'btn btn-ghost', text: 'Undo Saaf (kaam wapas lao)',
+    onclick: throttled(() => {
+      store.undoClearPlan();
+      toast('Kaam wapas aa gaye.');
+    })
+  });
+  const clearRow = el('div', { class: 'row wrap' }, clearButton, undoClearButton);
 
   const list = el('ul', { class: 'tasks', 'aria-label': 'Aaj ke kaam' });
 
@@ -84,7 +92,7 @@ export function createPlanView(container) {
 
   container.replaceChildren(
     el('section', { class: 'card summary' }, ring, el('div', {}, el('h1', { text: "Today's Battle Plan" }), dateLine, countLine)),
-    addForm, list, clearButton, carryButton, tracker
+    addForm, list, clearRow, carryButton, tracker
   );
 
   function startEdit(task, textButton) {
@@ -152,7 +160,7 @@ export function createPlanView(container) {
     const tasks = store.getPlanTasks(getLogicalDate());
     list.replaceChildren(...(tasks.length
       ? tasks.map(taskItem)
-      : [el('li', { class: 'empty', text: 'Abhi koi kaam nahi. Sabse pehla Aim-Mover add karo.' })]));
+      : [el('li', { class: 'empty', text: store.isPlanCleared() ? 'Plan saaf hai. Purane kaam history mein mehfooz hain.' : 'Abhi koi kaam nahi. Sabse pehla Aim-Mover add karo.' })]));
   }
 
   function update() {
@@ -167,6 +175,8 @@ export function createPlanView(container) {
     dateLine.textContent = formatDateLabel(today);
     countLine.textContent = `${done} / ${tasks.length} kaam done`;
     clearButton.hidden = tasks.length === 0;
+    undoClearButton.hidden = !store.isPlanCleared();
+    clearRow.hidden = clearButton.hidden && undoClearButton.hidden;
     carryButton.hidden = store.getCarryable().length === 0;
 
     const log = store.getDayLog(today);

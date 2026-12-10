@@ -1,10 +1,10 @@
-/**
+\/**
  * Offline-first data layer: in-memory state mirrored to localStorage, plus the outbox.
  * Every write applies locally first, then queues an operation for the server.
  * Exports: DEFAULT_CONFIG, CATEGORIES, LEAKS, DAY_TYPES, load, subscribe, onStorageWarning,
  * onLocalChange, uid, getCredentials, setCredentials, getMeta, setMeta, getConfig,
  * getConfigEntry, setConfig, getTasks, addTask, updateTaskText, toggleTask, deleteTask,
- * restoreTask, togglePriority, getCarryable, carryForward, isCarriedToTomorrow, carryToTomorrow, getPlanTasks, clearPlan, restorePlan, getDayLog, setWakeTime,
+ * restoreTask, togglePriority, getCarryable, carryForward, isCarriedToTomorrow, carryToTomorrow, getPlanTasks, isPlanCleared, clearPlan, undoClearPlan, getDayLog, setWakeTime,
  * setDayType, setSleepTime, getSleepMinutes, addStudy, undoStudy, canUndoStudy, getAudit, saveAudit, getHistory,
  * getDaySummary, getStreaks, getOutbox, ackOps, mergeRemote, exportBackup, importBackup.
  */
@@ -17,7 +17,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   push_statement: 'Agar maine aaj mehnat nahi ki, toh kya main agle 3–5 saal bhi isi mahol aur unhi halat mein rehne ke liye tayyar hoon?',
   pull_statement: 'Qualify karne ke baad ek saaf-suthra mahol, izzat, aur financial azaadi — apni aur apne ghar walon ki zindagi badalna.',
   exam_date: '',
-  next_first_task: ''
+  next_first_task: '',
+  // JSON {date, at, prev} while today's Plan tab is cleared, '' otherwise. Synced like any config.
+  plan_cleared: ''
 });
 export const CATEGORIES = [
   { value: 'aim', label: 'Aim-Mover / Study' },
@@ -183,27 +185,42 @@ export function getTasks(date) {
   return Object.values(data.tasks).filter((t) => t.date === date && t.status !== 'deleted').sort(sortTasks);
 }
 
+/** The active "clear plan" marker for `date`, or null. Stored in synced config. */
+function planMark(date) {
+  try {
+    const mark = JSON.parse(getConfigEntry('plan_cleared').value);
+    if (mark && mark.date === date && isStamp(mark.at)) return { date, at: mark.at, prev: isStamp(mark.prev) ? mark.prev : '' };
+  } catch { /* empty or malformed: treat as not cleared */ }
+  return null;
+}
+
 /**
- * Tasks shown on the Plan tab. "Clear plan" only hides today's older tasks from this view:
+ * Tasks shown on the Plan tab. "Clear plan" only hides tasks created before the marker:
  * nothing is deleted, so history, audit, streaks and the backend keep every task.
  */
 export function getPlanTasks(date) {
   const tasks = getTasks(date);
-  const mark = meta.planCleared;
-  return mark && mark.date === date ? tasks.filter((t) => t.createdAt > mark.at) : tasks;
+  const mark = planMark(date);
+  return mark ? tasks.filter((t) => t.createdAt > mark.at) : tasks;
 }
 
-/** Empties the Plan tab for today. Returns the previous marker so it can be undone. */
+export function isPlanCleared() {
+  return !!planMark(getLogicalDate());
+}
+
+/** Empties the Plan tab for today on every device. Pressing it again hides newer tasks too. */
 export function clearPlan() {
-  const previous = meta.planCleared || null;
-  setMeta({ planCleared: { date: getLogicalDate(), at: nowIso() } });
-  emit();
-  return previous;
+  const date = getLogicalDate();
+  const current = planMark(date);
+  setConfig('plan_cleared', JSON.stringify({ date, at: nowIso(), prev: current ? current.at : '' }));
 }
 
-export function restorePlan(previous) {
-  setMeta({ planCleared: previous });
-  emit();
+/** Brings back the tasks hidden by the latest clear. */
+export function undoClearPlan() {
+  const date = getLogicalDate();
+  const current = planMark(date);
+  if (!current) return;
+  setConfig('plan_cleared', current.prev ? JSON.stringify({ date, at: current.prev, prev: '' }) : '');
 }
 
 function saveTask(task) {
@@ -241,7 +258,18 @@ export function updateTaskText(id, text) {
 
 export function toggleTask(id) {
   const task = data.tasks[id];
-  if (task) patchTask(id, { status: task.status === 'done' ? 'pending' : 'done' });
+  if (!task) return;
+  const done = task.status !== 'done';
+  if (done) {
+    // Finished today: take back its early carry-forward so it does not reappear tomorrow.
+    const tomorrow = addDays(task.date, 1);
+    for (const copy of Object.values(data.tasks)) {
+      if (copy.date === tomorrow && copy.carriedFrom === id && copy.status === 'pending') {
+        saveTask({ ...copy, status: 'deleted' });
+      }
+    }
+  }
+  patchTask(id, { status: done ? 'done' : 'pending' });
 }
 
 /** Soft delete. Returns the previous status so it can be undone. */

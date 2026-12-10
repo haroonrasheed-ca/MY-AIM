@@ -1,4 +1,4 @@
-\/**
+/**
  * Offline-first data layer: in-memory state mirrored to localStorage, plus the outbox.
  * Every write applies locally first, then queues an operation for the server.
  * Exports: DEFAULT_CONFIG, CATEGORIES, LEAKS, DAY_TYPES, load, subscribe, onStorageWarning,

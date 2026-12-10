@@ -4,7 +4,7 @@
  * Exports: DEFAULT_CONFIG, CATEGORIES, LEAKS, DAY_TYPES, load, subscribe, onStorageWarning,
  * onLocalChange, uid, getCredentials, setCredentials, getMeta, setMeta, getConfig,
  * getConfigEntry, setConfig, getTasks, addTask, updateTaskText, toggleTask, deleteTask,
- * restoreTask, togglePriority, getCarryable, carryForward, getDayLog, setWakeTime,
+ * restoreTask, togglePriority, getCarryable, carryForward, isCarriedToTomorrow, carryToTomorrow, getPlanTasks, clearPlan, restorePlan, getDayLog, setWakeTime,
  * setDayType, setSleepTime, getSleepMinutes, addStudy, undoStudy, canUndoStudy, getAudit, saveAudit, getHistory,
  * getDaySummary, getStreaks, getOutbox, ackOps, mergeRemote, exportBackup, importBackup.
  */
@@ -183,6 +183,29 @@ export function getTasks(date) {
   return Object.values(data.tasks).filter((t) => t.date === date && t.status !== 'deleted').sort(sortTasks);
 }
 
+/**
+ * Tasks shown on the Plan tab. "Clear plan" only hides today's older tasks from this view:
+ * nothing is deleted, so history, audit, streaks and the backend keep every task.
+ */
+export function getPlanTasks(date) {
+  const tasks = getTasks(date);
+  const mark = meta.planCleared;
+  return mark && mark.date === date ? tasks.filter((t) => t.createdAt > mark.at) : tasks;
+}
+
+/** Empties the Plan tab for today. Returns the previous marker so it can be undone. */
+export function clearPlan() {
+  const previous = meta.planCleared || null;
+  setMeta({ planCleared: { date: getLogicalDate(), at: nowIso() } });
+  emit();
+  return previous;
+}
+
+export function restorePlan(previous) {
+  setMeta({ planCleared: previous });
+  emit();
+}
+
 function saveTask(task) {
   task.updatedAt = nextStamp(task.updatedAt);
   data.tasks[task.id] = task;
@@ -190,9 +213,9 @@ function saveTask(task) {
   enqueue('upsertTask', task.id, payload, updatedAt);
 }
 
-function createTask(text, category, carriedFrom = '', priority = 0) {
+function createTask(text, category, carriedFrom = '', priority = 0, date = getLogicalDate()) {
   saveTask({
-    id: uid(), date: getLogicalDate(), text: text.trim().slice(0, 300), category,
+    id: uid(), date, text: text.trim().slice(0, 300), category,
     status: 'pending', priority, carriedFrom, createdAt: nowIso(), updatedAt: ''
   });
 }
@@ -251,6 +274,21 @@ export function getCarryable() {
   const today = getLogicalDate();
   const copied = new Set(Object.values(data.tasks).filter((t) => t.date === today).map((t) => t.carriedFrom));
   return getTasks(addDays(today, -1)).filter((t) => t.status === 'pending' && !copied.has(t.id));
+}
+
+/** True if this task already has a copy on tomorrow's plan. */
+export function isCarriedToTomorrow(id) {
+  const tomorrow = addDays(getLogicalDate(), 1);
+  return Object.values(data.tasks).some((t) => t.date === tomorrow && t.carriedFrom === id && t.status !== 'deleted');
+}
+
+/** Copies a task to tomorrow's plan right now, without waiting for the day to end. */
+export function carryToTomorrow(id) {
+  const task = data.tasks[id];
+  if (!task || task.status === 'deleted' || isCarriedToTomorrow(id)) return false;
+  createTask(task.text, task.category, task.id, 0, addDays(getLogicalDate(), 1));
+  commit();
+  return true;
 }
 
 export function carryForward() {

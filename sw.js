@@ -2,7 +2,7 @@
  * Service worker: cache-first app shell. API requests are never touched.
  * Bump VERSION on every frontend change so phones pick up the update.
  */
-const VERSION = 'northstar-v4';
+const VERSION = 'northstar-v5';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json',
   './icon-192.png', './icon-512.png',

@@ -1,7 +1,7 @@
 /**
  * Offline-first data layer: in-memory state mirrored to localStorage, plus the outbox.
  * Every write applies locally first, then queues an operation for the server.
- * Exports: DEFAULT_CONFIG, CATEGORIES, LEAKS, DAY_TYPES, load, subscribe, onStorageWarning,
+ * Exports: DEFAULT_CONFIG, CATEGORIES, LEAKS, LEAK_SEP, joinLeaks, splitLeaks, DAY_TYPES, load, subscribe, onStorageWarning,
  * onLocalChange, uid, getCredentials, setCredentials, getMeta, setMeta, getConfig,
  * getConfigEntry, setConfig, getTasks, addTask, updateTaskText, toggleTask, deleteTask,
  * restoreTask, togglePriority, getCarryable, carryForward, isCarriedToTomorrow, carryToTomorrow, getPlanTasks, isPlanCleared, clearPlan, undoClearPlan, getDayLog, setWakeTime,
@@ -26,6 +26,11 @@ export const CATEGORIES = [
   { value: 'general', label: 'General Task' }
 ];
 export const LEAKS = ['Zero Leak', 'Chrome / Random Browsing', 'Phone / Social', 'Susti / Sleep', 'Unexpected Work'];
+
+/** Several leaks are stored as one string so the backend format stays unchanged. */
+export const LEAK_SEP = ', ';
+export const joinLeaks = (list) => LEAKS.filter((l) => list.includes(l)).join(LEAK_SEP);
+export const splitLeaks = (value) => (typeof value === 'string' && value ? value.split(LEAK_SEP) : []);
 export const DAY_TYPES = ['Normal', 'Office Busy Day', 'Off Day'];
 
 const KEYS = { creds: 'ns_creds', data: 'ns_data', outbox: 'ns_outbox', meta: 'ns_meta' };
@@ -547,7 +552,7 @@ export function importBackup(text) {
   }
   for (const a of Object.values(backup.audits || {})) {
     if (!a || !isDateStr(a.date) || !Number.isInteger(a.score) || a.score < 1 || a.score > 5 ||
-      !LEAKS.includes(a.leak) || typeof a.note !== 'string' || !isCount(a.completed, 10000) ||
+      typeof a.leak !== 'string' || !splitLeaks(a.leak).length || !splitLeaks(a.leak).every((l) => LEAKS.includes(l)) || typeof a.note !== 'string' || !isCount(a.completed, 10000) ||
       !isCount(a.total, 10000) || !isStamp(a.submittedAt)) continue;
     if (!newer(a.submittedAt, data.audits[a.date] && data.audits[a.date].submittedAt)) continue;
     const payload = { date: a.date, score: a.score, leak: a.leak, note: a.note.slice(0, 2000), completed: a.completed, total: a.total };

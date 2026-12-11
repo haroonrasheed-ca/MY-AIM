@@ -192,7 +192,7 @@ export function createProgressView(container) {
       if (slept !== null) nights.push(slept);
     }
     const counts = {};
-    for (const a of audits) counts[a.leak] = (counts[a.leak] || 0) + 1;
+    for (const a of audits) for (const l of store.splitLeaks(a.leak)) counts[l] = (counts[l] || 0) + 1;
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
 
     const rows = [
